@@ -1,0 +1,4 @@
+scikit-agent
+openai
+numpy
+pytest
