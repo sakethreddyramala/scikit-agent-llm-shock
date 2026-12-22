@@ -1,11 +1,3 @@
-"""
-Compatibility tests: does HeadlineShock work with scikit-agent's own functions?
-
-Every test uses a fake judge, so no network or API key is needed:
-    pip install pytest scikit-agent
-    pytest -v
-"""
-
 import numpy as np
 import pytest
 import skagent as ska
@@ -53,9 +45,6 @@ def make_sim(shock, agents=3, periods=4):
     )
 
 
-# ---------------------------------------------------------------------------
-# The shock itself
-# ---------------------------------------------------------------------------
 def test_draw_returns_one_bool_per_agent():
     out = HeadlineShock(HEADLINES, judge=keyword_judge).draw(5)
     assert out.shape == (5,) and out.dtype == bool
@@ -105,15 +94,12 @@ def test_reset_rewinds():
     assert shock.index == 0 and shock.history == []
 
 
-# ---------------------------------------------------------------------------
-# scikit-agent: works
-# ---------------------------------------------------------------------------
 def test_library_draw_shocks_accepts_it_and_sets_rng():
     shock = HeadlineShock(HEADLINES, judge=keyword_judge)
     rng = np.random.default_rng(0)
     out = draw_shocks({"good_news": shock}, n=3, rng=rng)
     assert out["good_news"].shape == (3,)
-    assert shock.rng is rng  # the library points shock.rng at its generator
+    assert shock.rng is rng
 
 
 def test_monte_carlo_simulator_end_to_end():
@@ -123,9 +109,9 @@ def test_monte_carlo_simulator_end_to_end():
     good = np.asarray(hist["good_news"])
     shares = np.asarray(hist["shares"])
     assert good.shape == (4, 3)
-    assert good[:, 0].tolist() == [1, 0, 1, 0]  # follows the headline feed
-    assert (good == good[:, [0]]).all()  # all agents see the same news
-    assert shares[:, 0].tolist() == [11, 10, 11, 10]  # buy, sell, buy, sell
+    assert good[:, 0].tolist() == [1, 0, 1, 0]
+    assert (good == good[:, [0]]).all()
+    assert shares[:, 0].tolist() == [11, 10, 11, 10]
 
 
 def test_simulator_draws_once_per_period():
@@ -136,23 +122,22 @@ def test_simulator_draws_once_per_period():
 
 
 def test_shock_can_be_declared_as_class_and_arguments_tuple():
-    # The library's usual declaration style: (class, args), built by construct_shocks.
     block = ska.DBlock(
         name="news_stage",
-        shocks={"good_news": (HeadlineShock, {"headlines": HEADLINES, "judge": keyword_judge})},
+        shocks={
+            "good_news": (
+                HeadlineShock,
+                {"headlines": HEADLINES, "judge": keyword_judge},
+            )
+        },
         dynamics={"action": ska.Control(["good_news"])},
     )
-    built = block.construct_shocks({})  # returns the built distributions
+    built = block.construct_shocks({})
     assert isinstance(built["good_news"], HeadlineShock)
     assert built["good_news"].headlines == HEADLINES
 
 
-# ---------------------------------------------------------------------------
-# scikit-agent: needs care
-# ---------------------------------------------------------------------------
 def test_simulator_works_on_a_copy_of_the_shock():
-    # construct_shocks deep-copies shocks, so state lives on sim.shocks, not on
-    # the object you passed in. Read results from sim.shocks["good_news"].
     original = HeadlineShock(HEADLINES, judge=keyword_judge)
     sim = make_sim(original)
     sim.initialize_sim()
@@ -162,18 +147,14 @@ def test_simulator_works_on_a_copy_of_the_shock():
 
 
 def test_scalar_returning_draw_does_not_match_library_contract():
-    # The first version of the shock returned one scalar regardless of n.
     class ScalarShock:
         def draw(self, *_a, **_k):
             return True
 
     out = draw_shocks({"good_news": ScalarShock()}, n=5)["good_news"]
-    assert np.ndim(out) == 0  # library expects shape (5,)
+    assert np.ndim(out) == 0
 
 
-# ---------------------------------------------------------------------------
-# scikit-agent: incompatible by design
-# ---------------------------------------------------------------------------
 def test_shock_cannot_be_discretized():
     shock = HeadlineShock(HEADLINES, judge=keyword_judge)
     with pytest.raises(NotImplementedError):
@@ -182,9 +163,6 @@ def test_shock_cannot_be_discretized():
         make_block(shock).discretize({"good_news": {"N": 2}})
 
 
-# ---------------------------------------------------------------------------
-# The LLM judge (parsing and failure handling, with fakes)
-# ---------------------------------------------------------------------------
 def test_parse_verdict_yes_and_no():
     assert parse_verdict("Reason: rates fall.\nVerdict: Yes") == (True, "rates fall.")
     assert parse_verdict("Reason: bad.\nVerdict: No")[0] is False
