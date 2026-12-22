@@ -1,12 +1,13 @@
 import copy
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from iterable_dist import IterableDistribution
-from llm_data import Cached, CSVColumn, LLMMap, Replayable
+from llm_data import Cached, CSVColumn, LLMFunction, LLMMap, Replayable
 from llm_shock import HeadlineShock
-from test_compat import CountingJudge, HEADLINES, make_sim
+from test_compat import HEADLINES, CountingJudge, make_sim
 
 
 def take(dist, k):
@@ -84,3 +85,20 @@ def test_non_headline_data_runs_in_simulator():
     )
     sim.initialize_sim()
     assert np.asarray(sim.simulate()["good_news"])[:, 0].tolist() == [0, 1, 1]
+
+
+def test_llm_function_works_for_any_prompt_and_parser():
+    seen = {}
+
+    def create(**kwargs):
+        seen.update(kwargs)
+        message = SimpleNamespace(content=" 4 ")
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    score = LLMFunction("Rate 1-5.", parse=int, models=["m"], client=client)
+    dist = IterableDistribution(LLMMap(["great"], score), value=lambda r: r.output)
+    assert take(dist, 1) == [4]
+    assert seen["model"] == "m" and seen["messages"][0]["content"] == "Rate 1-5."

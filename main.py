@@ -5,7 +5,15 @@ import skagent as ska
 from skagent.distributions import DiscreteDistribution
 from skagent.simulation.monte_carlo import MonteCarloSimulator
 
-from llm_shock import HeadlineShock, load_headlines
+from iterable_dist import IterableDistribution
+from llm_data import Cached, LLMMap
+from llm_shock import (
+    GEMINI_MODELS,
+    SYSTEM_PROMPT,
+    gemini_judge,
+    is_good,
+    load_headlines,
+)
 
 
 def mock_judge(headline: str):
@@ -13,7 +21,7 @@ def mock_judge(headline: str):
     return good, "(mock judge: keyword match)"
 
 
-def build_block(shock: HeadlineShock) -> ska.DBlock:
+def build_block(shock: IterableDistribution) -> ska.DBlock:
     return ska.DBlock(
         name="news_trading_stage",
         shocks={"good_news": shock},
@@ -29,7 +37,10 @@ def decision_rule(good_news):
 
 
 def run(
-    shock: HeadlineShock, periods: int, agents: int = 1, start_shares: float = 10.0
+    shock: IterableDistribution,
+    periods: int,
+    agents: int = 1,
+    start_shares: float = 10.0,
 ):
     block = build_block(shock)
     initial = {
@@ -49,15 +60,18 @@ def run(
 
     used = sim.shocks["good_news"]
 
-    for t, d in enumerate(used.history):
+    for t, record in enumerate(used.history):
+        good, reason = record.output
         action = "Buy " if np.asarray(history["action"])[t].flat[0] > 0 else "Sell"
         shares = float(np.asarray(history["shares"])[t].flat[0])
-        print(f"t={t}  {d.headline}")
-        print(f"      judge: {d.reason}")
-        print(
-            f"      agent saw good_news={d.is_good} -> {action}, shares now {shares:g}"
-        )
+        print(f"t={t}  {record.item}")
+        print(f"      judge: {reason}")
+        print(f"      agent saw good_news={good} -> {action}, shares now {shares:g}")
     return history, used
+
+
+def build_shock(headlines, judge):
+    return IterableDistribution(LLMMap(headlines, judge), value=is_good)
 
 
 def main():
@@ -67,7 +81,14 @@ def main():
     parser.add_argument("--mock", action="store_true", help="use a fake judge")
     parser.add_argument("--agents", type=int, default=1)
     args = parser.parse_args()
-    judge = mock_judge if args.mock else None
+    if args.mock:
+        judge = mock_judge
+    else:
+        judge = Cached(
+            gemini_judge,
+            path="verdicts.json",
+            tag=f"{SYSTEM_PROMPT}|{GEMINI_MODELS}",
+        )
 
     if args.interactive:
         print("Type a headline and press Enter. Empty line to quit.")
@@ -75,15 +96,11 @@ def main():
             text = input("\nHeadline> ").strip()
             if not text:
                 break
-            run(HeadlineShock([text], judge=judge), periods=1, agents=args.agents)
+            run(build_shock([text], judge), periods=1, agents=args.agents)
     else:
         headlines = load_headlines(args.csv)
-        cache_path = None if args.mock else "verdicts.json"
-        run(
-            HeadlineShock(headlines, judge=judge, cache_path=cache_path),
-            periods=len(headlines),
-            agents=args.agents,
-        )
+        shock = build_shock(headlines, judge)
+        run(shock, periods=len(headlines), agents=args.agents)
 
 
 if __name__ == "__main__":

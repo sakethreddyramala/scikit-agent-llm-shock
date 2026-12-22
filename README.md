@@ -5,7 +5,7 @@ A `scikit-agent` shock driven by news headlines. Gemini decides whether each hea
 ## Files
 
 - `iterable_dist.py`: `IterableDistribution`, which draws from any re-iterable
-- `llm_data.py`: `CSVColumn`, `LLMMap`, `Cached`, `Replayable`
+- `llm_data.py`: `CSVColumn`, `LLMMap`, `LLMFunction`, `Cached`, `Replayable`
 - `llm_shock.py`: `HeadlineShock` and the Gemini call
 - `main.py`: demo using `MonteCarloSimulator`
 - `test_compat.py`, `test_library.py`: tests, no API key needed
@@ -22,7 +22,7 @@ python main.py --mock
 pytest
 ```
 
-Gemini verdicts from a CSV run are saved to `verdicts.json`.
+Gemini verdicts are saved to `verdicts.json`.
 
 ## Other data
 

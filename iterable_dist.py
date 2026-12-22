@@ -38,9 +38,12 @@ class IterableDistribution(Distribution):
 
     def draw(self, n: int = 1) -> np.ndarray:
         item = self._next_item()
-        self.history.append(item)
+        self._record(item)
         self.index += 1
         return np.full(n, item if self.value is None else self.value(item))
+
+    def _record(self, item):
+        self.history.append(item)
 
     def reset(self) -> None:
         self.index = self._position = 0

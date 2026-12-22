@@ -179,7 +179,7 @@ def test_missing_verdict_raises():
 
 
 def test_gemini_judge_raises_instead_of_guessing_when_all_models_fail(monkeypatch):
-    monkeypatch.setattr("llm_shock.time.sleep", lambda _s: None)
+    monkeypatch.setattr("llm_data.time.sleep", lambda _s: None)
 
     class FailingClient:
         class chat:
