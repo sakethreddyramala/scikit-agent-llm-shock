@@ -25,6 +25,8 @@ class CSVColumn:
 
 class LLMMap:
     def __init__(self, source, fn):
+        if iter(source) is source:
+            raise TypeError("source is one-shot; wrap it in Replayable")
         self.source, self.fn = source, fn
 
     def __iter__(self):

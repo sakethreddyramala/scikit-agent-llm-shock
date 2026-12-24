@@ -22,6 +22,13 @@ class IterableDistribution(Distribution):
         self._position = 0
 
     def _next_item(self):
+        try:
+            return self._read()
+        except Exception:
+            self._iterator = None
+            raise
+
+    def _read(self):
         if self._iterator is None:
             self._iterator = iter(self.source)
             next(islice(self._iterator, self._position, self._position), None)

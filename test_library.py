@@ -102,3 +102,24 @@ def test_llm_function_works_for_any_prompt_and_parser():
     dist = IterableDistribution(LLMMap(["great"], score), value=lambda r: r.output)
     assert take(dist, 1) == [4]
     assert seen["model"] == "m" and seen["messages"][0]["content"] == "Rate 1-5."
+
+
+def test_failed_call_retries_the_same_item():
+    calls = []
+
+    def flaky(x):
+        calls.append(x)
+        if calls.count("b") == 1 and x == "b":
+            raise RuntimeError("429")
+        return x
+
+    dist = IterableDistribution(LLMMap(["a", "b"], flaky), value=lambda r: r.output)
+    assert take(dist, 1) == ["a"]
+    with pytest.raises(RuntimeError):
+        dist.draw(1)
+    assert take(dist, 1) == ["b"]
+
+
+def test_llm_map_rejects_one_shot_source():
+    with pytest.raises(TypeError):
+        LLMMap((x for x in "ab"), str)
